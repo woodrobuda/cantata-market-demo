@@ -117,6 +117,17 @@ It never places orders; there is no broker code.
   is not in this repo) are in [HEADLINE_STATS.md](HEADLINE_STATS.md).
   **Past performance does not predict future results.**
 
+## Regime windows
+
+`--regimes` runs the same backtest over fixed calendar windows (2008 crisis, 2020 COVID, 2022 bear, 2016–2019 bull, 2015–2016 chop), plus a 126-trading-day warm-up so the averages and z-score are formed before the window starts. Statistics are measured only inside the window. Parameters are never tuned per regime.
+
+```bash
+.venv/bin/python -m market_demo --regimes sample --report /tmp/regimes      # offline, synthetic slices
+.venv/bin/python -m market_demo --regimes yfinance --years 20 --report DIR  # real daily history (personal use only)
+```
+
+Yahoo-sourced prices are not shipped; downloads go to the git-ignored `backtest_cache/`. Past performance does not predict future results.
+
 ## Data sources and terms (checked Dec 4, 2026)
 
 * **Shipped sample data** is synthetic, generated with a fixed seed, and
