@@ -11,7 +11,7 @@ from market_demo.runtime import StreamPipeline, WORKSPACE_FILE, build_registry
 from market_demo.server import start_server
 from market_demo.__main__ import main
 
-KCP = Path("/workspace/khoros-cantata-python")
+KCP = Path(__file__).resolve().parents[2] / "khoros-cantata-python"
 
 
 def run_sample():

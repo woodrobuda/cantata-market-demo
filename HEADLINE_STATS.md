@@ -10,7 +10,7 @@ Reproduce: `.venv/bin/python -m market_demo --backtest sample --no-server` (offl
 whole shares, rebalances under 5% of equity skipped. Turnover = traded notional (buys + sells) / average equity / years.
 Win rate = share of closed round trips (flat to flat) with positive PnL net of fill costs.
 
-Equity-curve screenshot: `/workspace/cantata-market-demo-shots/backtest-equity-curve.png`.
+Equity-curve, drawdown and the trade list are drawn by the local chart page: `.venv/bin/python -m market_demo --backtest sample` (http://127.0.0.1:8765/).
 
 ## 1. Shipped sample (SYNTHETIC prices, 2018-01-02 to 2025-09-01, 2,000 daily bars)
 

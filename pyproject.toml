@@ -6,10 +6,24 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "cantata-market-demo"
 version = "0.1.0"
-description = "Private demo: SPY/QQQ stream analysis on khoros-cantata-python glyphs (analysis and alerts only)"
+description = "SPY/QQQ stream analysis and backtest demo on khoros-cantata-python glyphs (analysis only; not investment advice)"
+readme = "README.md"
+license = {text = "Apache-2.0"}
+authors = [{name = "Roy Woods"}]
 requires-python = ">=3.11"
-dependencies = ["khoros-cantata-python"]  # local checkout; see README
+dependencies = ["khoros-cantata-python"]  # install from GitHub; not on PyPI (see README)
 optional-dependencies = { test = ["pytest>=8"] }
+classifiers = [
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Intended Audience :: Developers",
+    "Topic :: Office/Business :: Financial",
+]
+
+[project.urls]
+Homepage = "https://github.com/woodrobuda/cantata-market-demo"
+Source = "https://github.com/woodrobuda/cantata-market-demo"
+Library = "https://github.com/woodrobuda/khoros-cantata-python"
 
 [tool.setuptools]
 packages = ["market_demo"]

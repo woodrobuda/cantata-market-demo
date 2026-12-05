@@ -1,0 +1,8 @@
+cantata-market-demo
+Copyright 2026 Roy Woods
+
+This product includes software developed by Roy Woods.
+
+The sample market-data files under market_demo/data/ are synthetic. They are
+not real prices and are not derived from Yahoo Finance, Alpaca, or any other
+market-data provider.

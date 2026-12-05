@@ -1,11 +1,67 @@
-# cantata-market-demo (private)
+# cantata-market-demo
 
-Copyright 2026 Roy Woods. Private. Not for publication. No license is granted.
+Copyright 2026 Roy Woods. Licensed under the Apache License, Version 2.0.
+See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
-A small demo of dynamic stock-stream analysis for SPY and QQQ, built as a
-**Khoros Cantata glyph network** on `khoros-cantata-python`. The library is
-imported, not modified. **Analysis and alerts only**: there is no trading,
-brokerage or order code, and nothing here is investment advice.
+A small example of dynamic stock-stream analysis and a historical backtest for
+SPY and QQQ, built as a **Khoros Cantata glyph network** on the public
+[`khoros-cantata-python`](https://github.com/woodrobuda/khoros-cantata-python)
+library (Apache-2.0). The library is imported, not bundled or modified.
+
+**Not investment advice.** This demo is for analysis and illustration only.
+It does not place, route, or recommend trades, and it contains no brokerage or
+order code. **Past performance does not predict future results.** Simulated
+results ignore taxes, changing liquidity, and real-world behaviour, and they
+are sensitive to the data, the parameters, and the cost assumptions chosen.
+
+## Setup
+
+`khoros-cantata-python` is not on PyPI. Install it from the public GitHub
+repository (do not `pip install khoros-cantata-python` from PyPI; that name is
+unclaimed and a later typo-squatted package would be a different project):
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install pytest numpy
+.venv/bin/pip install "khoros-cantata-python @ git+https://github.com/woodrobuda/khoros-cantata-python.git"
+.venv/bin/python -m pytest -q
+```
+
+If you already have a local checkout of the library, you can point at it
+instead of installing from Git:
+
+```bash
+echo /path/to/khoros-cantata-python > .venv/lib/python3.*/site-packages/khoros_cantata_path.pth
+```
+
+## Run
+
+Offline replay and backtest use the **synthetic** sample datasets shipped in
+`market_demo/data/`. No network is required.
+
+```bash
+.venv/bin/python -m market_demo --replay sample              # offline; chart at http://127.0.0.1:8765/
+.venv/bin/python -m market_demo --replay sample --speed 0 --no-server
+.venv/bin/python -m market_demo --backtest sample            # offline synthetic daily backtest
+.venv/bin/python -m market_demo --backtest sample --no-server --report out/
+.venv/bin/python -m market_demo --replay my.csv --speed 20 --hold
+.venv/bin/python -m pytest -q
+```
+
+Optional live / downloaded history (personal, non-commercial use only; **not
+shipped** in this repository):
+
+```bash
+.venv/bin/python -m market_demo --live                       # Yahoo, keyless, polls every 60 s
+ALPACA_API_KEY_ID=... ALPACA_API_SECRET_KEY=... .venv/bin/python -m market_demo --live --feed alpaca
+.venv/bin/python -m market_demo --backtest yfinance --years 10   # downloads daily history; cached under gitignored backtest_cache/
+```
+
+Put Alpaca keys in the environment only. Do not commit keys, `.env` files, or
+anything under `backtest_cache/` (Yahoo-sourced bars must not be redistributed).
+
+The chart server binds to 127.0.0.1 only. It is read-only and uses no CDN.
+Only SPY and QQQ are accepted.
 
 ## Network (`market_demo/data/market_stream.wk`, saved Cantata workspace format)
 
@@ -28,58 +84,51 @@ msource ─┬─> mema -n 12 (fast) ──┬───────────�
 | `mchart` | Bounded buffers feeding the live chart |
 | `mspread`, `mstrat`, `mbtsink` | Backtest: SPY/QQQ log-ratio z-score; target weights from the close (ma, pairs, combo); signal collector |
 
-## Setup
-
-```bash
-cd /workspace/cantata-market-demo
-python3 -m venv .venv && .venv/bin/pip install pytest numpy
-# use the local library checkout without installing into (or writing to) it:
-echo /workspace/khoros-cantata-python > .venv/lib/python3.*/site-packages/khoros_cantata_path.pth
-```
-
-## Run
-
-```bash
-.venv/bin/python -m market_demo --replay sample            # offline; chart at http://127.0.0.1:8765/
-.venv/bin/python -m market_demo --replay sample --speed 0 --no-server   # summary only
-.venv/bin/python -m market_demo --replay my.csv --speed 20 --hold
-.venv/bin/python -m market_demo --live                     # Yahoo, keyless, polls every 60 s
-ALPACA_API_KEY_ID=... ALPACA_API_SECRET_KEY=... .venv/bin/python -m market_demo --live --feed alpaca
-.venv/bin/python -m pytest -q
-```
-
-The chart server binds to 127.0.0.1 only. It is read-only and uses no CDN.
-Only SPY and QQQ are accepted.
-
 ## Backtest (analysis only)
 
-Replays daily SPY/QQQ bars through the same Cantata glyph network (`data/backtest_stream.wk`: `mema`, `msma`,
-`mlogret`, `mvol`, new `mspread` and `mstrat` signal glyphs, `mbtsink`) and simulates the signals in a ledger.
+Replays daily SPY/QQQ bars through the Cantata glyph network
+(`market_demo/data/backtest_stream.wk`: `mema`, `msma`, `mlogret`, `mvol`,
+`mspread`, `mstrat`, `mbtsink`) and simulates the signals in a ledger.
 It never places orders; there is no broker code.
 
-```bash
-.venv/bin/python -m market_demo --backtest sample                 # offline, synthetic data; page at http://127.0.0.1:8765/
-.venv/bin/python -m market_demo --backtest sample --no-server --report out/   # text report + CSVs, no server
-.venv/bin/python -m market_demo --backtest yfinance --years 10   # downloads daily history (personal use only), cached as CSV
-.venv/bin/python -m market_demo --backtest backtest_cache/yfinance_daily_SPY_QQQ_10y.csv   # re-run that download offline
-```
-
-* **No look-ahead:** a signal is computed from a bar's close and filled at the next bar's open; the last bar's signal is never traded. Tests poison and truncate future bars to prove it.
-* **Signals:** `ma` (EMA20 over SMA50, long/flat per symbol, sized `min(1, 15% / realised vol)`), `pairs` (SPY/QQQ log-ratio z-score: enter at |z|>2, exit near 0, stop at 4; long the cheap leg, short the rich one), `combo` (half each).
-* **Costs:** $0.005/share (min $1/order), 2 bp adverse slippage per fill, 0.2 bp sell fees, 25 bp/yr borrow on shorts, cash earns 0%, whole shares, rebalances under 5% of equity skipped. Flags: `--commission`, `--slippage-bps`, `--capital`.
-* **Stats vs buy & hold (50/50, SPY, QQQ):** total and annualised return, max drawdown, Sharpe (rf=0), win rate, trades, turnover. Equity curve, drawdown and trade list are on the page.
-* **Data:** `data/sample_spy_qqq_1d.csv` is **synthetic** (`scripts/make_sample_daily.py`, regime-switching GBM plus an OU SPY/QQQ spread, so pairs has something to find by construction). yfinance mode uses the same Yahoo endpoint as the live feed, total-return adjusted; downloads go to the git-ignored `backtest_cache/`. Same terms as above: personal use, no redistribution.
-* See `HEADLINE_STATS.md`. Past performance does not predict future results.
+* **No look-ahead:** a signal is computed from a bar's close and filled at the
+  next bar's open; the last bar's signal is never traded. Tests poison and
+  truncate future bars to prove it.
+* **Signals:** `ma` (EMA20 over SMA50, long/flat per symbol, sized
+  `min(1, 15% / realised vol)`), `pairs` (SPY/QQQ log-ratio z-score: enter at
+  |z|>2, exit near 0, stop at 4; long the cheap leg, short the rich one),
+  `combo` (half each).
+* **Costs:** $0.005/share (min $1/order), 2 bp adverse slippage per fill,
+  0.2 bp sell fees, 25 bp/yr borrow on shorts, cash earns 0%, whole shares,
+  rebalances under 5% of equity skipped. Flags: `--commission`,
+  `--slippage-bps`, `--capital`.
+* **Stats vs buy & hold (50/50, SPY, QQQ):** total and annualised return, max
+  drawdown, Sharpe (rf=0), win rate, trades, turnover. Equity curve, drawdown
+  and trade list are on the local chart page (`--backtest sample`).
+* **Data:** `market_demo/data/sample_spy_qqq_1d.csv` and
+  `sample_spy_qqq_1m.csv` are **synthetic** (`scripts/make_sample_daily.py` and
+  `scripts/make_sample.py`, fixed seed). The daily sample is regime-switching
+  GBM plus an OU SPY/QQQ spread, so the pairs sleeve has something to find by
+  construction; that is not evidence of a real edge. Optional `--backtest
+  yfinance` uses the Yahoo chart endpoint, total-return adjusted; downloads go
+  to the git-ignored `backtest_cache/` and are for personal use only, not
+  redistribution.
+* Headline numbers for the shipped synthetic sample (and a local Yahoo run that
+  is not in this repo) are in [HEADLINE_STATS.md](HEADLINE_STATS.md).
+  **Past performance does not predict future results.**
 
 ## Data sources and terms (checked Dec 4, 2026)
 
-* **Default live: Yahoo Finance chart endpoint (keyless).** This is the
+* **Shipped sample data** is synthetic, generated with a fixed seed, and
+  carries no third-party terms.
+* **Optional live: Yahoo Finance chart endpoint (keyless).** This is the
   unofficial endpoint that yfinance uses. yfinance's README says the Yahoo
   Finance API "is intended for personal use only" and points to Yahoo's
   terms (https://github.com/ranaroussi/yfinance,
   https://legal.yahoo.com/us/en/yahoo/terms/otos/index.html). It is
   unofficial, so it can change or rate-limit at any time. Use it only for
-  personal, non-commercial use, and don't redistribute the data.
+  personal, non-commercial use, and don't redistribute the data. This
+  repository does not ship Yahoo-sourced price files.
 * **Optional live: Alpaca Market Data, free Basic plan, IEX feed.** This needs
   a free Alpaca account's API key and secret in `ALPACA_API_KEY_ID` and
   `ALPACA_API_SECRET_KEY`. It gives real-time IEX-only data at 200 calls/min.
@@ -92,6 +141,3 @@ It never places orders; there is no broker code.
 * **Considered: Massive (formerly Polygon.io), free Stocks Basic.** It needs a
   key, allows 5 calls/min and has end-of-day data only, so it isn't suitable
   for a live stream (https://massive.com/stocks).
-* **Sample data:** `market_demo/data/sample_spy_qqq_1m.csv` is **synthetic**.
-  It is correlated GBM generated by `scripts/make_sample.py` with a fixed seed,
-  is not real prices, and carries no third-party terms.
