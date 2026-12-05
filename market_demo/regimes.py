@@ -270,7 +270,12 @@ def equity_curve_svg(result: dict, title: str, subtitle: str = "") -> str:
                [] if k in ("combo", "ma", "pairs", "bh") else [6, 4],
                [e[k] for e in eq]) for k in COLUMNS]
     # two panels: equity, then drawdown of combo vs bh
-    L, R, T, mid, B = 72, 24, 78, 455, 48
+    L, R, mid, B = 72, 24, 455, 48
+    banner_h = 22 if result.get("synthetic") else 0
+    title_y = banner_h + 22          # baseline sits fully below the banner
+    sub_y = title_y + 16
+    legend_y = sub_y + 16
+    T = legend_y + 22
     def _scale(vals, y0, y1):
         lo, hi = min(vals), max(vals)
         if hi == lo:
@@ -327,8 +332,8 @@ def equity_curve_svg(result: dict, title: str, subtitle: str = "") -> str:
     legend_x = L
     legend = []
     for key, label, color, *_ in series:
-        legend.append(f'<rect x="{legend_x}" y="54" width="18" height="3" fill="{color}"/>'
-                      f'<text x="{legend_x + 22}" y="58" font-size="12" fill="#333">{label}</text>')
+        legend.append(f'<rect x="{legend_x}" y="{legend_y - 4}" width="18" height="3" fill="{color}"/>'
+                      f'<text x="{legend_x + 22}" y="{legend_y}" font-size="12" fill="#333">{label}</text>')
         legend_x += 22 + len(label) * 7.2 + 18
 
     note = result.get("synthetic_note") or ""
@@ -340,8 +345,8 @@ def equity_curve_svg(result: dict, title: str, subtitle: str = "") -> str:
     parts = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{_WIDTH}" height="{_HEIGHT}" viewBox="0 0 {_WIDTH} {_HEIGHT}" font-family="system-ui,sans-serif">',
         f'<rect width="100%" height="100%" fill="#fafafa"/>', banner,
-        f'<text x="12" y="{28 if result.get("synthetic") else 22}" font-size="17" font-weight="600" fill="#222">{title_esc}</text>',
-        f'<text x="12" y="{44 if result.get("synthetic") else 38}" font-size="11" fill="#555">{sub}</text>',
+        f'<text x="12" y="{title_y}" font-size="17" font-weight="600" fill="#222">{title_esc}</text>',
+        f'<text x="12" y="{sub_y}" font-size="11" fill="#555">{sub}</text>',
         *legend,
         ticks_y(elo, ehi, ey, fmt_usd),
         f'<text x="12" y="{T + 2}" font-size="11" fill="#333">Equity (USD)</text>',

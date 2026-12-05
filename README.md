@@ -113,20 +113,53 @@ It never places orders; there is no broker code.
   yfinance` uses the Yahoo chart endpoint, total-return adjusted; downloads go
   to the git-ignored `backtest_cache/` and are for personal use only, not
   redistribution.
-* Headline numbers for the shipped synthetic sample (and a local Yahoo run that
-  is not in this repo) are in [HEADLINE_STATS.md](HEADLINE_STATS.md).
+* Headline numbers for the shipped **synthetic** sample, including windowed
+  `--regimes sample` slices, are in [HEADLINE_STATS.md](HEADLINE_STATS.md).
+  This repository does not ship Yahoo-sourced prices or results.
   **Past performance does not predict future results.**
 
 ## Regime windows
 
-`--regimes` runs the same backtest over fixed calendar windows (2008 crisis, 2020 COVID, 2022 bear, 2016–2019 bull, 2015–2016 chop), plus a 126-trading-day warm-up so the averages and z-score are formed before the window starts. Statistics are measured only inside the window. Parameters are never tuned per regime.
+`--regimes` runs the same backtest over fixed calendar windows (2008 crisis,
+2020 COVID, 2022 bear, 2016–2019 bull, 2015–2016 chop). A 126-trading-day
+warm-up is fed to the glyphs before each window so the averages and the
+z-score are already formed; statistics are measured only inside the window,
+starting from $100,000. Parameters are never tuned per regime.
 
 ```bash
-.venv/bin/python -m market_demo --regimes sample --report /tmp/regimes      # offline, synthetic slices
-.venv/bin/python -m market_demo --regimes yfinance --years 20 --report DIR  # real daily history (personal use only)
+.venv/bin/python -m market_demo --regimes sample --report out/regimes
+.venv/bin/python -m market_demo --regimes yfinance --years 20 --report DIR
 ```
 
-Yahoo-sourced prices are not shipped; downloads go to the git-ignored `backtest_cache/`. Past performance does not predict future results.
+* `--regimes sample` is **offline**. It slices the shipped synthetic daily
+  series (fake dates, 2018–2025) into three demonstration windows. It does
+  **not** replay 2008, 2020 or 2022 — those real calendar regimes are only
+  available if you download history on your own machine.
+* `--regimes yfinance` downloads Yahoo daily bars (total-return adjusted) to
+  the git-ignored `backtest_cache/`. Yahoo intends that data for personal,
+  non-commercial use; this repository does not ship it and you must not
+  redistribute it.
+
+**Not investment advice. Past performance does not predict future results.**
+
+### Synthetic example data (not real market history)
+
+The table and charts below are produced from `market_demo/data/sample_spy_qqq_1d.csv`
+(generated GBM, fixed seed). They illustrate that the same rules behave
+differently in different windows. They say nothing about how the signals would
+have done on real SPY or QQQ. Each chart is labelled "SYNTHETIC DATA".
+
+| Window (synthetic dates) | Combo total / max DD | Buy & hold 50/50 total / max DD |
+|---|---:|---:|
+| Early (2018-07-02 to 2019-12-31) | +2.9% / −3.9% | +1.3% / −24.2% |
+| Mid (2020-07-01 to 2022-06-30) | +15.8% / −4.1% | +40.8% / −7.7% |
+| Late (2023-01-02 to 2024-12-31) | +1.4% / −14.3% | +13.0% / −25.0% |
+
+![Synthetic example: early window equity curve](docs/synthetic-examples/syn_early.png)
+
+![Synthetic example: late window equity curve](docs/synthetic-examples/syn_late.png)
+
+More charts and a short note are in [docs/synthetic-examples/](docs/synthetic-examples/). Full figures, including the mid window and the un-windowed sample, are in [HEADLINE_STATS.md](HEADLINE_STATS.md).
 
 ## Data sources and terms (checked Dec 4, 2026)
 
