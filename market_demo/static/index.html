@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- Copyright 2026 Roy Woods -->
+<html lang="en"><head><meta charset="utf-8"><title>Cantata market demo: SPY / QQQ</title>
+<style>
+body{font:14px system-ui,sans-serif;margin:16px;background:#fafafa;color:#222}
+h1{font-size:18px;margin:0 0 4px} .note{color:#666;font-size:12px}
+canvas{background:#fff;border:1px solid #ddd;display:block;margin:8px 0}
+#alerts{font:12px monospace;max-height:180px;overflow:auto;background:#fff;border:1px solid #ddd;padding:6px}
+.up{color:#0a7d2c}.down{color:#b3261e}.vol{color:#8a5a00}
+</style></head><body>
+<h1>SPY / QQQ stream analysis (Khoros Cantata glyph network)</h1>
+<div class="note">Analysis and alerts only, not investment advice. <span id="status"></span></div>
+<canvas id="px" width="1000" height="280"></canvas>
+<canvas id="vol" width="1000" height="140"></canvas>
+<canvas id="corr" width="1000" height="110"></canvas>
+<div id="alerts"></div>
+<script src="/app.js"></script>
+</body></html>

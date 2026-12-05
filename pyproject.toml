@@ -1,0 +1,21 @@
+# Copyright 2026 Roy Woods
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cantata-market-demo"
+version = "0.1.0"
+description = "Private demo: SPY/QQQ stream analysis on khoros-cantata-python glyphs (analysis and alerts only)"
+requires-python = ">=3.11"
+dependencies = ["khoros-cantata-python"]  # local checkout; see README
+optional-dependencies = { test = ["pytest>=8"] }
+
+[tool.setuptools]
+packages = ["market_demo"]
+
+[tool.setuptools.package-data]
+market_demo = ["data/*", "static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

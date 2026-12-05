@@ -1,0 +1,30 @@
+# Cantata workspace: SPY/QQQ stream analysis (analysis and alerts only)
+# Copyright 2026 Roy Woods
+# Format: Glyph:TOOLBOX:ONAME:ID:X:Y:VARS:COMMAND  /  Connection:OUT_ID:PORT:IN_ID:PORT
+#GlyphBegin
+Glyph:MARKET:msource:1:40:160::msource
+Glyph:MARKET:mema:2:240:60::mema -n 12
+Glyph:MARKET:msma:3:240:160::msma -n 30
+Glyph:MARKET:mlogret:4:240:260::mlogret
+Glyph:MARKET:mvol:5:440:220::mvol -window 30 -ppy 98280
+Glyph:MARKET:mcorr:6:440:320::mcorr -window 30 -a SPY -b QQQ
+Glyph:MARKET:malert:7:640:120::malert -volthresh 0.25
+Glyph:MARKET:mchart:8:840:200::mchart -maxlen 500
+#GlyphEnd
+#ConnectionBegin
+Connection:1:o:2:i
+Connection:1:o:3:i
+Connection:1:o:4:i
+Connection:4:o:5:i
+Connection:4:o:6:i
+Connection:1:o:7:bars
+Connection:2:o:7:fast
+Connection:3:o:7:slow
+Connection:5:o:7:vol
+Connection:1:o:8:bars
+Connection:2:o:8:fast
+Connection:3:o:8:slow
+Connection:5:o:8:vol
+Connection:6:o:8:corr
+Connection:7:o:8:alerts
+#ConnectionEnd
