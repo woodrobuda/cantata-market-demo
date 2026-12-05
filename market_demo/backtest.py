@@ -88,19 +88,23 @@ class BacktestConfig:
 # ------------------------------------------------------------------ simulation
 def simulate(ticks: list[dict], symbols: tuple[str, ...], weight_fn: Callable[[int, dict], dict | None],
              costs: CostModel = CostModel(), capital: float = 100_000.0, band: float = 0.05,
-             hold: bool = False) -> dict:
+             hold: bool = False, initial_pending: dict | None = None,
+             pending_signal_ts: int | None = None) -> dict:
     """Event loop over daily ticks (each ``{symbol: bar}``).
 
     ``weight_fn(i, bars)`` is called once per bar, after that bar's own fills,
     with the bar that just closed; it returns target weights that are filled at
     the next bar's open.  ``hold=True`` buys once and never rebalances.
+    ``initial_pending`` is a signal computed on a prior (warm-up) bar's close;
+    it is filled at the first tick's open, the same next-open rule as every other bar.
     """
     cash = float(capital)
     pos = {s: 0 for s in symbols}; avg = {s: 0.0 for s in symbols}
     rt_pnl = {s: 0.0 for s in symbols}; rt_entry = {s: 0 for s in symbols}
     trades: list[dict] = []; roundtrips: list[dict] = []; equity: list[dict] = []
     totals = {"notional": 0.0, "commission": 0.0, "slippage": 0.0, "sell_fees": 0.0, "borrow": 0.0, "interest": 0.0}
-    pending: dict | None = None
+    pending: dict | None = None if initial_pending is None else dict(initial_pending)
+    pending_ts = pending_signal_ts
     for i, bars in enumerate(ticks):
         ts = max(b["ts"] for b in bars.values())
         if pending is not None:                                    # fills at THIS bar's open, from LAST bar's signal
@@ -149,7 +153,7 @@ def simulate(ticks: list[dict], symbols: tuple[str, ...], weight_fn: Callable[[i
                             avg[s] = px; rt_entry[s] = ts
                 trades.append({"ts": ts, "symbol": s, "side": "buy" if delta > 0 else "sell", "shares": abs(delta),
                                "price": px, "open": opens[s], "notional": notional, "costs": fee,
-                               "pnl": row_pnl, "position_after": pos[s], "signal_ts": ticks[i - 1] and max(b["ts"] for b in ticks[i - 1].values())})
+                               "pnl": row_pnl, "position_after": pos[s], "signal_ts": pending_ts if pending_ts is not None else (max(b["ts"] for b in ticks[i - 1].values()) if i else None)})
         # accruals, then mark to this bar's close
         short_val = sum(-pos[s] * bars[s]["close"] for s in symbols if pos[s] < 0)
         borrow = costs.borrow_bps_annual / 1e4 / PERIODS_PER_YEAR * short_val
@@ -158,6 +162,7 @@ def simulate(ticks: list[dict], symbols: tuple[str, ...], weight_fn: Callable[[i
         gross = sum(abs(pos[s]) * bars[s]["close"] for s in symbols)
         equity.append({"ts": ts, "equity": cash + sum(pos[s] * bars[s]["close"] for s in symbols), "gross": gross})
         pending = weight_fn(i, bars) or {}                          # computed from this close; used NEXT open
+        pending_ts = ts
     return {"equity": equity, "trades": trades, "roundtrips": roundtrips, "totals": totals,
             "final_positions": dict(pos), "last_signal_unexecuted": pending}
 
@@ -191,6 +196,7 @@ def compute_stats(sim: dict) -> dict:
         "turnover_total": sim["totals"]["notional"] / avg_eq,
         "turnover_annual": sim["totals"]["notional"] / avg_eq / years,
         "avg_exposure": sum(e["gross"] for e in sim["equity"]) / sum(eq),
+        "time_in_market": sum(1 for e in sim["equity"] if e["gross"] > 0) / len(eq),
         "costs_total": sim["totals"]["commission"] + sim["totals"]["sell_fees"] + sim["totals"]["slippage"] + sim["totals"]["borrow"],
         "commission": sim["totals"]["commission"], "sell_fees": sim["totals"]["sell_fees"],
         "slippage": sim["totals"]["slippage"], "borrow": sim["totals"]["borrow"], "years": years,
@@ -267,7 +273,9 @@ def format_report(result: dict, strategy: str | None = None) -> str:
             ("Win rate (round trips)", lambda s: "n/a" if s["win_rate"] is None else f"{s['win_rate'] * 100:.1f}%"),
             ("Round trips", lambda s: str(s["round_trips"])), ("Trades (fills)", lambda s: str(s["trades"])),
             ("Turnover / yr (x equity)", lambda s: f"{s['turnover_annual']:.2f}x"),
-            ("Avg exposure", lambda s: f"{s['avg_exposure'] * 100:.0f}%"), ("Costs paid (USD)", lambda s: f"{s['costs_total']:,.0f}"),
+            ("Avg exposure", lambda s: f"{s['avg_exposure'] * 100:.0f}%"),
+            ("Time in market", lambda s: f"{s['time_in_market'] * 100:.0f}%"),
+            ("Costs paid (USD)", lambda s: f"{s['costs_total']:,.0f}"),
             ("End equity (USD)", lambda s: f"{s['end_equity']:,.0f}")]
     w0 = max(len(r[0]) for r in rows) + 2
     lines = [f"Backtest {d(result['first_ts'])} to {d(result['last_ts'])}  ({st[strategy]['bars']} daily bars, {st[strategy]['years']:.1f} yrs)",
