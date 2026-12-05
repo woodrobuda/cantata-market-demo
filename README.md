@@ -26,6 +26,7 @@ msource ─┬─> mema -n 12 (fast) ──┬───────────�
 | `mcorr` | Rolling Pearson correlation of SPY and QQQ returns |
 | `malert` | Fast/slow MA crossover alerts, and a vol-spike alert on first crossing `-volthresh` |
 | `mchart` | Bounded buffers feeding the live chart |
+| `mspread`, `mstrat`, `mbtsink` | Backtest: SPY/QQQ log-ratio z-score; target weights from the close (ma, pairs, combo); signal collector |
 
 ## Setup
 
@@ -49,6 +50,26 @@ ALPACA_API_KEY_ID=... ALPACA_API_SECRET_KEY=... .venv/bin/python -m market_demo 
 
 The chart server binds to 127.0.0.1 only. It is read-only and uses no CDN.
 Only SPY and QQQ are accepted.
+
+## Backtest (analysis only)
+
+Replays daily SPY/QQQ bars through the same Cantata glyph network (`data/backtest_stream.wk`: `mema`, `msma`,
+`mlogret`, `mvol`, new `mspread` and `mstrat` signal glyphs, `mbtsink`) and simulates the signals in a ledger.
+It never places orders; there is no broker code.
+
+```bash
+.venv/bin/python -m market_demo --backtest sample                 # offline, synthetic data; page at http://127.0.0.1:8765/
+.venv/bin/python -m market_demo --backtest sample --no-server --report out/   # text report + CSVs, no server
+.venv/bin/python -m market_demo --backtest yfinance --years 10   # downloads daily history (personal use only), cached as CSV
+.venv/bin/python -m market_demo --backtest backtest_cache/yfinance_daily_SPY_QQQ_10y.csv   # re-run that download offline
+```
+
+* **No look-ahead:** a signal is computed from a bar's close and filled at the next bar's open; the last bar's signal is never traded. Tests poison and truncate future bars to prove it.
+* **Signals:** `ma` (EMA20 over SMA50, long/flat per symbol, sized `min(1, 15% / realised vol)`), `pairs` (SPY/QQQ log-ratio z-score: enter at |z|>2, exit near 0, stop at 4; long the cheap leg, short the rich one), `combo` (half each).
+* **Costs:** $0.005/share (min $1/order), 2 bp adverse slippage per fill, 0.2 bp sell fees, 25 bp/yr borrow on shorts, cash earns 0%, whole shares, rebalances under 5% of equity skipped. Flags: `--commission`, `--slippage-bps`, `--capital`.
+* **Stats vs buy & hold (50/50, SPY, QQQ):** total and annualised return, max drawdown, Sharpe (rf=0), win rate, trades, turnover. Equity curve, drawdown and trade list are on the page.
+* **Data:** `data/sample_spy_qqq_1d.csv` is **synthetic** (`scripts/make_sample_daily.py`, regime-switching GBM plus an OU SPY/QQQ spread, so pairs has something to find by construction). yfinance mode uses the same Yahoo endpoint as the live feed, total-return adjusted; downloads go to the git-ignored `backtest_cache/`. Same terms as above: personal use, no redistribution.
+* See `HEADLINE_STATS.md`. Past performance does not predict future results.
 
 ## Data sources and terms (checked Dec 4, 2026)
 

@@ -225,6 +225,111 @@ class ChartSink(Glyph):
         return {"points": list(self.points), "alerts": list(self.alerts)}
 
 
+class Spread(Glyph):
+    """Rolling z-score of ln(a_close / b_close) over ``-window`` bars (default
+    SPY vs QQQ).  Uses the current bar's close, so it is known at bar close."""
+    def __init__(self, params=None):
+        super().__init__(params)
+        self.window = _int_param(self.params, "window", 60, lo=5)
+        self.a = validate_symbol(self.params.get("a", "SPY"))
+        self.b = validate_symbol(self.params.get("b", "QQQ"))
+        if self.a == self.b:
+            raise ValueError("-a and -b must differ")
+        self.buf: deque = deque(maxlen=self.window)
+        self.last: float | None = None
+
+    def step(self, inputs):
+        c = _closes(inputs.get("i"))
+        if self.a in c and self.b in c:
+            self.buf.append(math.log(c[self.a] / c[self.b]))
+            if len(self.buf) == self.window:
+                sd = _stdev(self.buf)
+                self.last = (self.buf[-1] - sum(self.buf) / self.window) / sd if sd > 0 else None
+        return {"o": self.last}
+
+
+class Strategy(Glyph):
+    """Backtest signal glyph: target portfolio weights (fractions of equity)
+    computed from information known at the CLOSE of the current bar.  It never
+    sees a later bar; the backtest engine executes the weights at the NEXT
+    bar's open.  Analysis only: the weights are inputs to a simulation, not orders.
+
+    Emits ``{"ts", "ma", "pairs", "combo"}`` where each of the three is a
+    ``{symbol: weight}`` dict:
+
+    * ``ma``: per symbol, long when the fast average is above the slow one,
+      else flat; size = ``min(-cap, -tvol / realised vol)`` (volatility-adjusted,
+      never levered above ``-cap``), split evenly across symbols.
+    * ``pairs``: SPY/QQQ mean-reversion on the spread z-score ``z``: enter when
+      ``|z| > -entry`` (long the cheap leg, short the rich one, +/- ``-pw`` each),
+      exit when the spread has reverted to within ``-exit`` of its mean, stop out (flat until ``|z| < -entry``) when
+      ``|z| > -stop``.
+    * ``combo``: half the capital to each sleeve.
+    """
+    inputs = ("bars", "fast", "slow", "vol", "z")
+
+    def __init__(self, params=None):
+        super().__init__(params)
+        self.tvol = _float_param(self.params, "tvol", 0.15, lo=0.01, hi=5.0)
+        self.cap = _float_param(self.params, "cap", 1.0, lo=0.01, hi=1.0)
+        self.entry = _float_param(self.params, "entry", 2.0, lo=0.1, hi=10.0)
+        self.exit = _float_param(self.params, "exit", 0.5, lo=0.0, hi=10.0)
+        self.stop = _float_param(self.params, "stop", 4.0, lo=0.2, hi=20.0)
+        self.pw = _float_param(self.params, "pw", 0.5, lo=0.0, hi=1.0)
+        if not self.exit < self.entry < self.stop:
+            raise ValueError("need -exit < -entry < -stop")
+        self.pair_state = 0          # +1 long SPY / short QQQ, -1 the reverse, 0 flat
+        self.locked = False
+
+    def _pairs(self, z, syms) -> dict[str, float]:
+        if z is None or "SPY" not in syms or "QQQ" not in syms:
+            return {}
+        if abs(z) > self.stop:
+            self.pair_state = 0; self.locked = True
+        elif self.locked and abs(z) < self.entry:
+            self.locked = False
+        if not self.locked:
+            if self.pair_state == 0:
+                if z < -self.entry: self.pair_state = 1
+                elif z > self.entry: self.pair_state = -1
+            elif (self.pair_state == 1 and z > -self.exit) or (self.pair_state == -1 and z < self.exit):
+                self.pair_state = 0
+        return {"SPY": self.pair_state * self.pw, "QQQ": -self.pair_state * self.pw}
+
+    def step(self, inputs):
+        bars = inputs.get("bars") or {}
+        if not bars:
+            return {"o": None}
+        ts = max(int(b["ts"]) for b in bars.values())
+        syms = sorted(bars)
+        fast = inputs.get("fast") or {}; slow = inputs.get("slow") or {}; vol = inputs.get("vol") or {}
+        ma: dict[str, float] = {}
+        for sym in syms:
+            f, sl, v = fast.get(sym), slow.get(sym), vol.get(sym)
+            ma[sym] = 0.0
+            if f is not None and sl is not None and v is not None and f > sl:
+                ma[sym] = min(self.cap, self.tvol / v if v > 0 else self.cap) / len(syms)
+        pairs = self._pairs(inputs.get("z"), syms)
+        combo = {s: 0.5 * ma.get(s, 0.0) + 0.5 * pairs.get(s, 0.0) for s in syms}
+        return {"o": {"ts": ts, "ma": ma, "pairs": {s: pairs.get(s, 0.0) for s in syms}, "combo": combo}}
+
+
+class SignalSink(Glyph):
+    """Collect the strategy signal per bar for the backtest engine (``-maxlen``)."""
+    outputs = ()
+
+    def __init__(self, params=None):
+        super().__init__(params)
+        self.maxlen = _int_param(self.params, "maxlen", 5000, lo=10, hi=MAX_WINDOW)
+        self.signals: deque = deque(maxlen=self.maxlen)
+
+    def step(self, inputs):
+        sig = inputs.get("i")
+        if sig:
+            self.signals.append(sig)
+        return {}
+
+
 class Source(Glyph):
     """Placeholder bound by the runner to a replay or live feed; emits one tick."""
     inputs = ()
@@ -243,4 +348,5 @@ class Source(Glyph):
 GLYPHS: dict[str, type[Glyph]] = {
     "msource": Source, "msma": SMA, "mema": EMA, "mlogret": LogReturn,
     "mvol": RollingVol, "mcorr": RollingCorr, "malert": Alerts, "mchart": ChartSink,
+    "mspread": Spread, "mstrat": Strategy, "mbtsink": SignalSink,
 }

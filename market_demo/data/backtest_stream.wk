@@ -1,0 +1,32 @@
+# Cantata workspace: SPY/QQQ daily backtest signals (analysis only; no orders)
+# Copyright 2026 Roy Woods
+# Format: Glyph:TOOLBOX:ONAME:ID:X:Y:VARS:COMMAND  /  Connection:OUT_ID:PORT:IN_ID:PORT
+# Signals are computed on each bar's CLOSE; the engine (backtest.py) fills them at the NEXT open.
+#GlyphBegin
+Glyph:MARKET:msource:1:40:160::msource
+Glyph:MARKET:mema:2:240:60::mema -n 20
+Glyph:MARKET:msma:3:240:160::msma -n 50
+Glyph:MARKET:mlogret:4:240:260::mlogret
+Glyph:MARKET:mvol:5:440:260::mvol -window 20 -ppy 252
+Glyph:MARKET:mspread:6:440:360::mspread -window 60 -a SPY -b QQQ
+Glyph:MARKET:mstrat:7:640:200::mstrat -tvol 0.15 -cap 1 -entry 2 -exit 0.5 -stop 4 -pw 0.5
+Glyph:MARKET:mbtsink:8:840:200::mbtsink -maxlen 5000
+Glyph:MARKET:mchart:9:840:320::mchart -maxlen 5000
+#GlyphEnd
+#ConnectionBegin
+Connection:1:o:2:i
+Connection:1:o:3:i
+Connection:1:o:4:i
+Connection:4:o:5:i
+Connection:1:o:6:i
+Connection:1:o:7:bars
+Connection:2:o:7:fast
+Connection:3:o:7:slow
+Connection:5:o:7:vol
+Connection:6:o:7:z
+Connection:7:o:8:i
+Connection:1:o:9:bars
+Connection:2:o:9:fast
+Connection:3:o:9:slow
+Connection:5:o:9:vol
+#ConnectionEnd

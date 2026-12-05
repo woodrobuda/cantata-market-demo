@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- Copyright 2026 Roy Woods -->
+<html lang="en"><head><meta charset="utf-8"><title>Cantata market demo: SPY / QQQ backtest</title>
+<style>
+body{font:14px system-ui,sans-serif;margin:16px;background:#fafafa;color:#222;max-width:1040px}
+h1{font-size:18px;margin:0 0 4px} h2{font-size:15px;margin:14px 0 4px} .note{color:#666;font-size:12px}
+.disc{background:#fff4d6;border:1px solid #e0b84a;padding:8px;margin:8px 0;font-size:13px}
+.syn{background:#fde8e8;border:1px solid #d98c8c;padding:8px;margin:8px 0;font-size:13px}
+canvas{background:#fff;border:1px solid #ddd;display:block;margin:8px 0}
+table{border-collapse:collapse;background:#fff;font-size:13px} th,td{border:1px solid #ddd;padding:3px 8px;text-align:right}
+th:first-child,td:first-child{text-align:left} th{background:#f0f0f0}
+#tradebox{max-height:300px;overflow:auto;border:1px solid #ddd;background:#fff}
+#tradebox td,#tradebox th{font:12px monospace}.pos{color:#0a7d2c}.neg{color:#b3261e}
+select{font-size:13px}
+</style></head><body>
+<h1>SPY / QQQ backtest (Khoros Cantata glyph network)</h1>
+<div class="note">Analysis only: nothing here places, routes or simulates live orders. <span id="meta"></span></div>
+<div class="disc" id="disc"></div>
+<div class="syn" id="syn" hidden></div>
+<div class="note" id="look"></div>
+<p>Strategy: <select id="strat"></select></p>
+<table id="stats"></table>
+<h2>Equity curve: strategy vs buy &amp; hold</h2>
+<canvas id="eq" width="1000" height="320"></canvas>
+<h2>Drawdown</h2>
+<canvas id="dd" width="1000" height="130"></canvas>
+<h2>Trades</h2>
+<div class="note" id="tradenote"></div>
+<div id="tradebox"><table id="trades"></table></div>
+<script src="/backtest.js"></script>
+</body></html>

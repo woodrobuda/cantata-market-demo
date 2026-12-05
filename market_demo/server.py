@@ -16,7 +16,13 @@ SECURITY_HEADERS = {
 }
 
 
-def make_handler(snapshot, lock: threading.Lock, mode: str):
+BT_FILES = {"/": ("backtest.html", "text/html; charset=utf-8"),
+            "/backtest.js": ("backtest.js", "text/javascript; charset=utf-8")}
+
+
+def make_handler(snapshot, lock: threading.Lock, mode: str, backtest: dict | None = None):
+    bt_json = json.dumps(backtest).encode() if backtest is not None else None
+
     class Handler(BaseHTTPRequestHandler):
         server_version = "cantata-market-demo"
         sys_version = ""
@@ -30,6 +36,13 @@ def make_handler(snapshot, lock: threading.Lock, mode: str):
 
         def do_GET(self):
             path = self.path.split("?", 1)[0]
+            if bt_json is not None:                       # backtest page: static result, read-only
+                if path == "/api/backtest":
+                    return self._send(200, bt_json, "application/json")
+                if path in BT_FILES:
+                    name, ctype = BT_FILES[path]
+                    return self._send(200, (STATIC / name).read_bytes(), ctype)
+                return self._send(404, b"not found", "text/plain")
             if path == "/api/state":
                 with lock:
                     data = snapshot()
@@ -46,7 +59,7 @@ def make_handler(snapshot, lock: threading.Lock, mode: str):
     return Handler
 
 
-def start_server(snapshot, lock: threading.Lock, port: int = 8765, mode: str = "replay"):
-    srv = ThreadingHTTPServer(("127.0.0.1", port), make_handler(snapshot, lock, mode))
+def start_server(snapshot, lock: threading.Lock, port: int = 8765, mode: str = "replay", backtest: dict | None = None):
+    srv = ThreadingHTTPServer(("127.0.0.1", port), make_handler(snapshot, lock, mode, backtest))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv

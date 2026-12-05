@@ -1,5 +1,5 @@
 # Copyright 2026 Roy Woods
-"""CLI: python -m market_demo --replay sample | --live [--feed yahoo|alpaca]"""
+"""CLI: python -m market_demo --replay sample | --live [--feed yahoo|alpaca] | --backtest sample|yfinance|FILE.csv"""
 from __future__ import annotations
 
 import argparse
@@ -8,9 +8,61 @@ import sys
 import threading
 import time
 
-from .feeds import FEEDS, ReplayFeed
+from pathlib import Path
+
+from .feeds import FEEDS, FIELDS, ReplayFeed
 from .runtime import WORKSPACE_FILE, StreamPipeline
 from .symbols import ALLOWED_SYMBOLS, validate_symbols
+
+
+def run_backtest_mode(a, ap) -> int:
+    import csv, json
+    from .backtest import BacktestConfig, CostModel, format_report, load_daily_ticks, run_backtest
+    from .feeds import fetch_daily_history
+    if set(validate_symbols(a.symbols.split(","))) != {"SPY", "QQQ"}:
+        ap.error("--backtest needs both SPY and QQQ")
+    synthetic = False
+    if a.backtest == "yfinance":
+        rows = fetch_daily_history(("SPY", "QQQ"), a.years)
+        cache = Path(a.cache_dir); cache.mkdir(parents=True, exist_ok=True)
+        src = cache / f"yfinance_daily_SPY_QQQ_{a.years}y.csv"
+        with src.open("w", newline="") as fh:
+            w = csv.writer(fh); w.writerow(FIELDS); w.writerows(rows)
+        print(f"downloaded {len(rows) // 2} daily bars -> {src} (personal use only; do not redistribute; re-run offline with --backtest {src})")
+        label = f"Yahoo Finance daily bars, total-return adjusted, {a.years}y (via the public chart endpoint yfinance uses; personal use only)"
+    elif a.backtest == "sample":
+        src, synthetic, label = "sample_1d", True, "synthetic sample (market_demo/data/sample_spy_qqq_1d.csv)"
+    else:
+        src, label = a.backtest, f"CSV file {Path(a.backtest).name}"
+    try:
+        cfg = BacktestConfig(capital=a.capital, strategy=a.strategy,
+                             costs=CostModel(commission_per_share=a.commission, slippage_bps=a.slippage_bps))
+        result = run_backtest(load_daily_ticks(src), cfg, label, synthetic)
+    except ValueError as e:
+        ap.error(str(e))
+    print(format_report(result, a.strategy))
+    if a.report:
+        out = Path(a.report); out.mkdir(parents=True, exist_ok=True)
+        (out / "report.txt").write_text(format_report(result, a.strategy) + "\n", encoding="utf-8")
+        (out / "result.json").write_text(json.dumps(result), encoding="utf-8")
+        keys = [k for k in result["equity"][0]]
+        with (out / "equity.csv").open("w", newline="") as fh:
+            w = csv.DictWriter(fh, keys); w.writeheader(); w.writerows(result["equity"])
+        for name, tr in result["trades"].items():
+            with (out / f"trades_{name}.csv").open("w", newline="") as fh:
+                w = csv.writer(fh); w.writerow(["ts", "symbol", "side", "shares", "fill_price", "next_open", "notional", "costs", "pnl", "position_after", "signal_ts"])
+                for t in tr:
+                    w.writerow([t["ts"], t["symbol"], t["side"], t["shares"], f"{t['price']:.4f}", f"{t['open']:.4f}", f"{t['notional']:.2f}", f"{t['costs']:.2f}", f"{t['pnl']:.2f}", t["position_after"], t["signal_ts"]])
+        print(f"report written to {out}")
+    if not a.no_server:
+        from .server import start_server
+        srv = start_server(lambda: {}, threading.Lock(), a.port, "backtest", backtest=result)
+        print(f"backtest chart: http://127.0.0.1:{srv.server_address[1]}/  (Ctrl-C to stop)")
+        stop = threading.Event(); signal.signal(signal.SIGINT, lambda *_: stop.set())
+        while not stop.is_set():
+            stop.wait(0.5)
+        srv.shutdown()
+    return 0
 
 
 def main(argv=None) -> int:
@@ -18,6 +70,8 @@ def main(argv=None) -> int:
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--replay", metavar="NAME_OR_CSV", help="'sample' or a path to an OHLCV CSV")
     mode.add_argument("--live", action="store_true", help="poll a live feed")
+    mode.add_argument("--backtest", metavar="SAMPLE_YFINANCE_OR_CSV",
+                      help="historical daily backtest (analysis only): 'sample' (synthetic, offline), 'yfinance' (downloads daily history) or a daily OHLCV CSV")
     ap.add_argument("--feed", choices=sorted(FEEDS), default="yahoo", help="live feed (default: yahoo, keyless)")
     ap.add_argument("--symbols", default="SPY,QQQ", help=f"comma list from {sorted(ALLOWED_SYMBOLS)}")
     ap.add_argument("--speed", type=float, default=10.0, help="replay bars per second (0 = as fast as possible)")
@@ -26,6 +80,14 @@ def main(argv=None) -> int:
     ap.add_argument("--port", type=int, default=8765, help="chart port on 127.0.0.1")
     ap.add_argument("--no-server", action="store_true", help="print a summary instead of serving the chart")
     ap.add_argument("--hold", action="store_true", help="keep the chart open after replay ends")
+    bt = ap.add_argument_group("backtest options (with --backtest)")
+    bt.add_argument("--strategy", choices=("ma", "pairs", "combo"), default="combo", help="strategy shown first (all three are always computed)")
+    bt.add_argument("--years", type=int, default=10, help="yfinance history length in years (1-30)")
+    bt.add_argument("--capital", type=float, default=100_000.0)
+    bt.add_argument("--slippage-bps", type=float, default=2.0, help="adverse slippage per fill, basis points")
+    bt.add_argument("--commission", type=float, default=0.005, help="USD per share (min $1 per order)")
+    bt.add_argument("--report", metavar="DIR", help="write report.txt, equity.csv, trades_*.csv and result.json to DIR")
+    bt.add_argument("--cache-dir", default="backtest_cache", help="where downloaded yfinance data is saved (reusable offline as a CSV)")
     ap.add_argument("--workspace", default=str(WORKSPACE_FILE), help="saved Cantata workspace (.wk)")
     a = ap.parse_args(argv)
     try:
@@ -34,6 +96,9 @@ def main(argv=None) -> int:
         ap.error(str(e))
     if not 0 <= a.speed <= 1000 or not 1 <= a.port <= 65535 or (a.max_ticks is not None and a.max_ticks < 1):
         ap.error("speed must be 0-1000, port 1-65535, max-ticks >= 1")
+
+    if a.backtest:
+        return run_backtest_mode(a, ap)
 
     pipe = StreamPipeline(a.workspace)
     lock = threading.Lock(); stop = threading.Event()

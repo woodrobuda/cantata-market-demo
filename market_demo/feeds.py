@@ -20,7 +20,8 @@ from typing import Callable, Iterator
 from .symbols import validate_symbol, validate_symbols
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
-NAMED_DATASETS = {"sample": DATA_DIR / "sample_spy_qqq_1m.csv"}
+NAMED_DATASETS = {"sample": DATA_DIR / "sample_spy_qqq_1m.csv",
+                  "sample_1d": DATA_DIR / "sample_spy_qqq_1d.csv"}   # synthetic daily bars for the backtest
 MAX_CSV_BYTES = 50 * 1024 * 1024
 MAX_ROWS = 1_000_000
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
@@ -160,6 +161,49 @@ class AlpacaFeed(_PollingFeed):
                 ts = int(datetime.fromisoformat(b["t"].replace("Z", "+00:00")).timestamp())
                 out[sym] = make_bar(ts, b["o"], b["h"], b["l"], b["c"], b["v"])
         return out
+
+
+# ---------------------------------------------------------------- history
+DAILY_URL = ("https://query1.finance.yahoo.com/v8/finance/chart/{sym}"
+             "?interval=1d&period1={p1}&period2={p2}&events=div%2Csplit")
+
+
+def fetch_daily_history(symbols=("SPY", "QQQ"), years: int = 10, fetch: Fetch | None = None,
+                        clock=time.time) -> list[list]:
+    """Daily bars from Yahoo's public chart endpoint (the one yfinance uses),
+    GET only.  Open/high/low/close are all scaled by adjclose/close so the
+    series is total-return adjusted (dividends and splits) and internally
+    consistent.  Returns CSV rows (timestamp,symbol,open,high,low,close,volume)
+    for the dates on which every requested symbol has a bar.  Personal use only."""
+    symbols = validate_symbols(symbols); fetch = fetch or default_fetch
+    if isinstance(years, bool) or not isinstance(years, int) or not 1 <= years <= 30:
+        raise ValueError("years must be an integer between 1 and 30")
+    now = int(clock()); per_sym: dict[str, dict[int, Bar]] = {}
+    for sym in symbols:
+        url = DAILY_URL.format(sym=urllib.parse.quote(sym), p1=now - years * 366 * 86400, p2=now)
+        res = json.loads(fetch(url, dict(YahooFeed.HEADERS)))["chart"]["result"][0]
+        if validate_symbol(res["meta"]["symbol"]) != sym:
+            raise ValueError("feed returned a different symbol")
+        q = res["indicators"]["quote"][0]; adj = (res["indicators"].get("adjclose") or [{}])[0].get("adjclose")
+        bars: dict[int, Bar] = {}
+        for i, ts in enumerate(res.get("timestamp") or []):
+            if None in (q["open"][i], q["high"][i], q["low"][i], q["close"][i]) or ts + 86400 > now:
+                continue                                    # empty or still-forming bar
+            f = (adj[i] / q["close"][i]) if adj and adj[i] else 1.0
+            bars[int(ts)] = make_bar(ts, q["open"][i] * f, q["high"][i] * f, q["low"][i] * f, q["close"][i] * f, q["volume"][i] or 0)
+        per_sym[sym] = bars
+    # align on calendar day (UTC date of the session's timestamp)
+    day = lambda t: t // 86400
+    by_day = {sym: {day(t): v for t, v in b.items()} for sym, b in per_sym.items()}
+    common = set.intersection(*[set(b) for b in by_day.values()])
+    rows = []
+    for d in sorted(common):
+        for sym in symbols:
+            b = by_day[sym][d]
+            rows.append([b["ts"], sym, f"{b['open']:.4f}", f"{b['high']:.4f}", f"{b['low']:.4f}", f"{b['close']:.4f}", int(b["volume"])])
+    if not rows:
+        raise ValueError("no overlapping daily bars returned")
+    return rows
 
 
 FEEDS = {"yahoo": YahooFeed, "alpaca": AlpacaFeed}
