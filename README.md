@@ -63,6 +63,22 @@ anything under `backtest_cache/` (Yahoo-sourced bars must not be redistributed).
 The chart server binds to 127.0.0.1 only. It is read-only and uses no CDN.
 Only SPY and QQQ are accepted.
 
+## Rust port
+
+A behaviour-compatible Rust workspace lives in [`rust/`](rust/). The Python
+library, tests, synthetic fixtures, and static front end stay in place. See
+[docs/USER_MANUAL.md](docs/USER_MANUAL.md) and [docs/DEVELOPER_SPEC.md](docs/DEVELOPER_SPEC.md).
+
+```bash
+cd rust
+cargo test --workspace --all-features
+cargo run -p parity -- --check
+cargo run -p market_demo -- --replay sample --speed 0 --no-server
+```
+
+Optional advisory AI is off by default (`--features ai` and `CANTATA_AI_ENABLED=1`).
+It is read-only, not investment advice, and never trades.
+
 ## Network (`market_demo/data/market_stream.wk`, saved Cantata workspace format)
 
 ```
