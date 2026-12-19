@@ -1,0 +1,44 @@
+# Copyright 2026 Roy Woods
+[package]
+name = "market_demo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+description = "SPY/QQQ stream analysis and backtest demo (analysis only; not investment advice)"
+
+[features]
+default = []
+ai = []
+
+[dependencies]
+axum.workspace = true
+chrono.workspace = true
+chrono-tz.workspace = true
+clap.workspace = true
+csv.workspace = true
+futures-core.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+chrono.workspace = true
+csv.workspace = true
+reqwest.workspace = true
+tempfile = "=3.14.0"
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+
+[[bin]]
+name = "market_demo"
+path = "src/main.rs"
+
+[[bin]]
+name = "market_demo_mcp"
+path = "src/mcp_main.rs"
+required-features = ["ai"]

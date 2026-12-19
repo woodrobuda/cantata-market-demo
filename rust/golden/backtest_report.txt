@@ -1,0 +1,25 @@
+Backtest 2018-01-02 to 2025-09-01  (2000 daily bars, 7.7 yrs)
+Data: synthetic sample (market_demo/data/sample_spy_qqq_1d.csv)
+
+DATA: SYNTHETIC SAMPLE. These are generated prices, not SPY or QQQ history, so the numbers illustrate the method only and say nothing about how the signals would have done on the real funds.
+TIMING: the signal is computed on a bar's close and filled at the NEXT bar's open. The final bar's signal is never traded.
+
+                                          50/50 MA + pairs                Buy & hold 50/50                         B&H SPY                         B&H QQQ
+Total return                                       +28.55%                        +116.22%                         +92.18%                        +140.28%
+Annualized return                                   +3.33%                         +10.59%                          +8.90%                         +12.12%
+Max drawdown                                       -14.31%                         -25.48%                         -24.43%                         -29.89%
+Sharpe (rf=0, daily)                                  0.65                            0.73                            0.63                            0.73
+Win rate (round trips)                               55.4%                             n/a                             n/a                             n/a
+Round trips                                             92                               0                               0                               0
+Trades (fills)                                         261                               2                               1                               1
+Turnover / yr (x equity)                             7.60x                           0.08x                           0.09x                           0.08x
+Avg exposure                                           35%                            100%                            100%                            100%
+Time in market                                         83%                            100%                            100%                            100%
+Costs paid (USD)                                     1,756                              23                              22                              23
+End equity (USD)                                   128,551                         216,225                         192,175                         240,275
+
+Costs: $0.005/share (min $1.0/order), 2.0 bp adverse slippage per fill, 0.2 bp sell fees, 25.0 bp/yr borrow on shorts, cash earns 0.0%. Whole shares; rebalances under 5% of equity are skipped.
+Turnover = total traded notional (buys + sells) / average equity / years.
+Analysis only. This tool never places orders.
+
+Past performance does not predict future results. This backtest is a historical simulation for analysis only: it is not investment advice and it places no trades. Simulated results ignore taxes, changing liquidity and real-world behaviour, and are sensitive to the data, the parameters and the cost assumptions chosen.

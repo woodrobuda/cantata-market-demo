@@ -7,3 +7,5 @@ __pycache__/
 backtest_cache/
 out/
 regime_report/
+rust/target/
+

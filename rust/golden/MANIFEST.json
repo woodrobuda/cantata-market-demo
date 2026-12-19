@@ -1,0 +1,9 @@
+{
+  "source_commit": "e37277fe23f939e68c296162e4402f92d3b020d0",
+  "python_lib_and_test_paths": [
+    "market_demo",
+    "tests"
+  ],
+  "generator": "frozen Python reference on synthetic fixtures",
+  "disclaimer": "Past performance does not predict future results. This backtest is a historical simulation for analysis only: it is not investment advice and it places no trades. Simulated results ignore taxes, changing liquidity and real-world behaviour, and are sensitive to the data, the parameters and the cost assumptions chosen."
+}

@@ -5,16 +5,66 @@ on:
     branches: [main]
   pull_request:
 jobs:
-  test:
+  python:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
       - name: Install deps from public GitHub (library is not on PyPI)
         run: |
           python -m pip install --upgrade pip
-          pip install pytest numpy "khoros-cantata-python @ git+https://github.com/woodrobuda/khoros-cantata-python.git"
+          pip install pytest numpy pip-audit "khoros-cantata-python @ git+https://github.com/woodrobuda/khoros-cantata-python.git"
       - name: Offline tests on shipped synthetic sample
         run: python -m pytest -q
+      - name: pip-audit
+        if: matrix.python-version == '3.12'
+        run: |
+          python -m pip install --upgrade pip
+          pip-audit --skip-editable
+
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Frozen Python source is unchanged
+        run: |
+          git diff --quiet e37277fe23f939e68c296162e4402f92d3b020d0 HEAD -- market_demo tests
+      - name: cargo fmt
+        working-directory: rust
+        run: cargo fmt --all -- --check
+      - name: cargo clippy
+        working-directory: rust
+        run: cargo clippy --workspace --all-features --all-targets -- -D warnings
+      - name: cargo test
+        working-directory: rust
+        run: cargo test --workspace --all-features
+      - name: Install Python reference for parity
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest numpy "khoros-cantata-python @ git+https://github.com/woodrobuda/khoros-cantata-python.git"
+      - name: Regenerated goldens match committed fixtures
+        run: python rust/parity/generate_golden.py
+      - name: parity --check
+        working-directory: rust
+        run: cargo run -p parity -- --check
+      - name: cargo audit
+        run: |
+          cargo install cargo-audit --locked
+          cargo audit --file rust/Cargo.lock
+      - name: cargo deny
+        run: |
+          cargo install cargo-deny --locked
+          cargo deny --manifest-path rust/Cargo.toml check
